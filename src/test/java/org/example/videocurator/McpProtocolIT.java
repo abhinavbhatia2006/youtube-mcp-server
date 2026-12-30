@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.modelcontextprotocol.client.*;
 import io.modelcontextprotocol.client.transport.*;
-import io.modelcontextprotocol.json.jackson.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.spec.McpSchema.*;
 import java.nio.file.*;
 import java.time.*;
@@ -52,7 +52,10 @@ class McpProtocolIT {
             .args(args)
             .env(env)
             .build();
-    var transport = new StdioClientTransport(params, new JacksonMcpJsonMapper(json));
+    var transport =
+        new StdioClientTransport(
+            params,
+            new JacksonMcpJsonMapper(tools.jackson.databind.json.JsonMapper.builder().build()));
     transport.setStdErrorHandler(
         line -> {
           System.err.println(line.replace(postgres.getPassword(), "<redacted>"));

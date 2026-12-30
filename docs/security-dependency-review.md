@@ -2,6 +2,29 @@
 
 Generate a CycloneDX BOM with the pinned plugin and run scripts/dependency_audit.py. It submits only public Maven package coordinates/versions to OSV and fails on unresolved findings or network errors. Gitleaks 8.30.1 is checksum-verified by install-quality-tools.ps1. Its one scoped ignore is prose in the original extracted handbook, not a credential; generated/private tool folders are excluded from source scans. Release contents must be scanned separately.
 
+## 30 December 2026 dependency upgrade
+
+The previous package used Reactor Core 3.7.19 and Spring Beans 6.2.19.
+The public fixes for the Reactor [buffer timeout](https://spring.io/security/cve-2026-47863/)
+and [window timeout](https://spring.io/security/cve-2026-47857/) advisories start
+at 3.8.7. The public fix for [Spring data binding](https://spring.io/security/cve-2026-59282/)
+starts at 7.0.9. The corresponding patches on the older lines require enterprise support.
+
+| Advisory | Jar in the upgraded server |
+| --- | --- |
+| GHSA-5jp2-w3vg-5w3x | reactor-core-3.9.1.jar |
+| GHSA-p9xf-3946-vr35 | reactor-core-3.9.1.jar |
+| GHSA-96vf-qc2m-7q49 | spring-beans-7.1.1.jar |
+
+[ADR 0001](adr/0001.md) records the move to the compatible Boot and Spring AI pair.
+The [packaged dependency test](../tests/ci/test_packaged_dependencies.py) rejected
+both old versions and checks that each patched library appears exactly once in the
+server. The CycloneDX inventory contained 72 Maven components. OSV reported zero
+findings and zero exceptions in the upgraded scan. Rebuild and scan each candidate
+because advisory coverage changes over time.
+
+## Historical reviews for earlier builds
+
 The original Boot 3.5.7 dependency tree had advisory matches. Boot 3.5.16 and explicit Jackson 2.21.7, Logback 1.5.34, Log4j 2.25.5, PostgreSQL driver 42.7.12 replace affected versions while retaining Spring AI 1.1.8. See current generated inventory for transitive versions.
 
 GHSA-8jxr-pr72-r468 concerns DNS rebinding of an HTTP MCP server. The shipped server has web-application-type none and stdio true, no web MCP starter. The advisory also explicitly identifies Spring AI as a protected configuration. The scan retains a not-affected disposition only while those transport conditions hold; a remote transport change reopens it. Independent human review of this applicability decision remains required, not silently preapproved.
