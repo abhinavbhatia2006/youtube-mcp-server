@@ -1,6 +1,6 @@
 # MCP API v1
 
-Transport: stdio using Spring AI 1.1.8 / maintained Java MCP SDK. The host performs initialize,
+Transport: stdio using Spring AI 2.1.1 / Java MCP SDK 2.2.1. The host performs initialize,
 initialized notification, tools/list and tools/call. No HTTP endpoint or OpenAPI service is provided.
 
 | Tool | Required input | Result / side effects |

@@ -2,7 +2,7 @@ package org.example.videocurator.mcp;
 
 import io.modelcontextprotocol.spec.McpSchema.*;
 import java.util.List;
-import org.springaicommunity.mcp.annotation.*;
+import org.springframework.ai.mcp.annotation.*;
 import org.springframework.stereotype.Component;
 
 @Component

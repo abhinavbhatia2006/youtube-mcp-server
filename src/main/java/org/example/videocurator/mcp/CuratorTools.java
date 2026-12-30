@@ -10,7 +10,7 @@ import java.util.*;
 import java.util.function.Supplier;
 import org.example.videocurator.application.CuratorService;
 import org.example.videocurator.domain.*;
-import org.springaicommunity.mcp.annotation.*;
+import org.springframework.ai.mcp.annotation.*;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -54,8 +54,10 @@ public class CuratorTools {
   }
 
   private CallToolResult render(ObjectNode payload, boolean error) {
+    // The SDK uses Jackson 3. Pass plain values across the Jackson 2 application boundary.
+    var structured = json.convertValue(payload, Map.class);
     return new CallToolResult(
-        List.of(new TextContent(payload.toString())), error, payload, Map.of());
+        List.of(new TextContent(payload.toString())), error, structured, Map.of());
   }
 
   @McpTool(

@@ -1,32 +1,28 @@
 # Pinned local build
 
-Build inventory. Spring Boot and PostgreSQL JDBC were rechecked in the packaged JAR on 9 December 2026.
+Build inventory. Spring Boot and PostgreSQL JDBC were rechecked in the packaged JAR on 30 December 2026.
 
 | Component | Version |
 |---|---|
 | Java | Temurin 21.0.13+9, archive SHA-256 checked against release metadata |
 | Maven wrapper | 3.9.11, wrapper scripts 3.3.4 |
-| Spring Boot | 3.5.16 |
-| Spring AI | 1.1.8 |
-| MCP Java SDK | 0.18.3 (BOM-managed) |
+| Spring Boot | 4.2.1 |
+| Spring AI | 2.1.1 |
+| MCP Java SDK | 2.2.1 (BOM-managed) |
 | PostgreSQL image | postgres:16-alpine (observed server 16.15) |
-| Flyway | 11.7.2 (Boot-managed) |
-| PostgreSQL JDBC | 42.7.12 (explicit override) |
+| Flyway | 12.11.0 (Boot-managed) |
+| PostgreSQL JDBC | 42.7.15 (Boot-managed) |
 | Testcontainers | 1.21.3 |
 | WireMock standalone | 3.13.1 |
 | JNA | 5.18.1 |
 
-This is a compatible tested line, not a claim of latest releases or a completed vulnerability audit.
-Spring AI 1.1 corresponds to Boot 3.5; the versioned [server documentation](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-server-boot-starter-docs.html)
-defines the chosen stdio starter. Upgrade only with dependency review and protocol/DB regression tests.
-Container tag patch drift remains a reproducibility limitation; record pulled image digest in release evidence.
+Spring Boot manages Spring Framework 7.1.1 and Reactor Core 3.9.1.
+The application uses Jackson 2.21.9 for its persisted models. The MCP SDK uses
+Jackson 3.1.9. The adapter passes plain maps and lists to the SDK. The packaged
+client checks that structured content matches the JSON text on success and failure.
 
-## Completion revision
-
-Current pom.xml is authoritative: Spring Boot 3.5.16, Spring AI 1.1.8, Jackson BOM 2.21.7,
-Logback 1.5.34, Log4j 2.25.5 and PostgreSQL JDBC 42.7.12. Java 21/Maven wrapper remain.
-MCP SDK stays on the tested Spring AI managed line; the HTTP-only DNS-rebinding advisory has a
-recorded stdio-only applicability decision requiring independent review. See security-dependency-review.md.
+See the [dependency review](security-dependency-review.md) and [build configuration](../pom.xml).
+The PostgreSQL image tag can change. Record the image digest for each release.
 
 ## Local fixture benchmark environment, 3 December 2026
 
