@@ -76,3 +76,20 @@ class ScheduledEvidenceTest(unittest.TestCase):
         self.assertEqual(report["searchLimit"], 0)
         self.assertFalse(report["writeCapability"])
         self.assertNotIn("private", json.dumps(report))
+
+    def test_unknown_step_requires_exact_command_and_immediate_result(self):
+        prefix = self.line.replace(check.STEP, "UNKNOWN STEP")
+        command = prefix + "##[group]Run python3 scripts/scheduled_live_read.py"
+        end = prefix + "##[endgroup]"
+        result = prefix + json.dumps(self.usage)
+        valid = "\n".join([command, prefix + "shell: bash", end, result])
+        check.validate_output(valid)
+        for invalid in (result, valid.replace("python3", "echo python3"),
+                        valid.replace(end, ""), valid.replace(end, end + "\n" + prefix + "Post job cleanup."),
+                        valid.replace(result, result.replace("read-only", "other")),
+                        valid.replace(command, command + "\n" + command),
+                        valid.replace(end, prefix + "##[group]Other\n" + end),
+                        valid + "\n" + result, valid + "\n" + self.line + json.dumps(self.usage),
+                        valid.replace("UNKNOWN STEP", "different step")):
+            with self.subTest(log=invalid), self.assertRaises(ValueError):
+                check.validate_output(invalid)

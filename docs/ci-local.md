@@ -77,6 +77,12 @@ from the pinned read-only script. The verifier compares both the tested and
 current committed workflow and probe with the reviewed Git blobs. A code
 change requires inspecting the new files before updating either identifier.
 
+If GitHub CLI returns a combined job log with `UNKNOWN STEP` labels,
+the verifier still requires the named successful step in GitHub metadata.
+It matches the runner group for exactly `python3 scripts/scheduled_live_read.py`
+and requires the first output after that group to be the sole passing JSON
+record. Missing, repeated or interrupted groups fail verification.
+
 Record the returned summary and run link for [issue 6](https://github.com/htserhsluk/youtube-mcp-server/issues/6)
 while logs are available. Keep raw logs private. The command does not edit
 the acceptance manifest. A manual dispatch, skipped job, rerun or unavailable
@@ -85,4 +91,4 @@ log is insufficient. A failing check leaves the gate pending.
 During verification the [manual preflight](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51088666573)
 had parseable one-read output but was rejected for its trigger. The
 [skipped scheduled event](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/49835221568)
-was rejected for its result. Synthetic success tests cover the verifier only.
+was rejected for its result. The [automatic run](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51324923074) passed the same checks on 30 December 2026.

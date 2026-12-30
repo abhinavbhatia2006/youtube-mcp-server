@@ -73,8 +73,18 @@ The main branch requires an up-to-date fixture check and a PR. The solo rule
 requires zero approvals. Force pushes and deletion are disabled. The dedicated
 read workflow is active with its opt-in enabled. The [one-read preflight](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51088666573)
 was manual. The [previous scheduled event](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/49835221568)
-was skipped. Verify a successful schedule event and its one-attempt result before
-closing [issue 6](https://github.com/htserhsluk/youtube-mcp-server/issues/6).
+was skipped.
+
+On 30 December 2026 the [verifier](../../scripts/verify_scheduled_read.py) confirmed
+the [23 December scheduled run](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51324923074) for [issue 6](https://github.com/htserhsluk/youtube-mcp-server/issues/6).
+GitHub reported a schedule event on main at eedb155e5b4cdfdbf702beeefa2a72cef71e50ba,
+attempt 1, with one successful read-only job and one successful probe step.
+The single passing result showed one general attempt out of one allowed and
+zero search allowance. The pinned probe has no write path. The GitHub CLI
+returned a combined log with unknown step labels. The check used the exact
+runner command group and its immediate output as described in [CI verification](../ci-local.md).
+Verification read existing evidence only. It made no additional YouTube requests.
+
 The original four stage deadlines, multi-author commits and peer decisions
 require contemporaneous records. Current [skill evaluations](../skill-evaluations.md)
 do not establish them.
