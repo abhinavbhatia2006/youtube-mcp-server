@@ -185,14 +185,17 @@
     {
       "id": "SCHEDULED_LIVE",
       "kind": "external",
-      "status": "PENDING",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51324923074",
+        "docs/evidence/solo-gates.md",
+        "docs/ci-local.md"
+      ],
       "owner": "M1",
       "partialEvidence": [
         "https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51088666573",
         "docs/evidence/solo-gates.md"
-      ],
-      "remaining": "Successful schedule event required. Manual preflight passed with one general attempt and no searches."
+      ]
     },
     {
       "id": "TRACEABILITY_COMPLETE",

@@ -50,16 +50,44 @@ def validate_jobs(jobs):
 
 
 def validate_output(log):
-    prefix = f"read-only\t{STEP}\t"
+    # gh may label every line UNKNOWN STEP when only the combined job log exists.
+    # Bind that format to the runner's exact command group and its first output.
+    unknown = "UNKNOWN STEP"
+    command = "##[group]Run python3 scripts/scheduled_live_read.py"
+    in_group = awaiting_result = seen_command = False
     records = []
     for line in log.splitlines():
-        if line.startswith(prefix):
-            payload = line[len(prefix):].partition(" ")[2].strip()
-            if payload.startswith("{"):
-                try:
-                    records.append(json.loads(payload))
-                except json.JSONDecodeError:
-                    raise ValueError("Malformed probe record") from None
+        fields = line.split("\t", 2)
+        if len(fields) != 3 or fields[0] != "read-only" or fields[1] not in (STEP, unknown):
+            if in_group or awaiting_result:
+                raise ValueError("Interrupted probe group")
+            continue
+        label = fields[1]
+        payload = fields[2].partition(" ")[2].strip()
+        if label == unknown and payload == command:
+            if seen_command:
+                raise ValueError("Repeated probe command")
+            seen_command = in_group = True
+            continue
+        if in_group:
+            if label != unknown or payload.startswith(("##[group]", "{")):
+                raise ValueError("Unexpected probe setup")
+            if payload == "##[endgroup]":
+                in_group = False
+                awaiting_result = True
+            continue
+        if awaiting_result and (label != unknown or not payload.startswith("{")):
+            raise ValueError("Missing immediate probe result")
+        if payload.startswith("{"):
+            if label == unknown and not awaiting_result:
+                raise ValueError("Unattributed probe output")
+            awaiting_result = False
+            try:
+                records.append(json.loads(payload))
+            except json.JSONDecodeError:
+                raise ValueError("Malformed probe record") from None
+    if in_group or awaiting_result:
+        raise ValueError("Incomplete probe group")
     expected = dict(status="PASS", generalLimit=1, generalAttempts=1, searchLimit=0)
     if records != [expected] or any(type(records[0][k]) is not type(v) for k, v in expected.items()):
         raise ValueError("Missing, repeated or unexpected probe result")

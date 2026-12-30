@@ -15,9 +15,9 @@ retention; expanded OAuth/provider/database tests; relevance benchmark; strict s
 quality gates. No Google call is required by ordinary tests.
 
 Final acceptance still requires stage skill-host evidence, review of live behavior and recovery,
-the original teammate walkthrough, a scheduled live read, the required peer review, and release
+the original teammate walkthrough, the required peer review, and release
 sign-off. See the [acceptance manifest](acceptance-evidence.json) for owners and linked evidence.
-The [manual preflight](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51088666573) passed on c4647aa with one general attempt and zero searches. The scheduler must still produce its own successful event.
+The [manual preflight](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51088666573) passed on c4647aa with one general attempt and zero searches. The [scheduled read](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51324923074) passed on eedb155. See [verification details](evidence/solo-gates.md#external-dependencies).
 The [team plan](team-plan.md) describes the stage and release gates.
 
 Windows-only DPAPI live vault, declared metadata-language policy, supported bounded text grammar,
