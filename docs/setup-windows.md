@@ -71,3 +71,39 @@ above and record the test totals, MCP initialization result, and read-only tool 
 sanitized reports to [the reproduction issue](https://github.com/htserhsluk/youtube-mcp-server/issues/3).
 The integration machine's existing report is a reference for comparison. Keep the independent
 machine gate pending until a second machine has a recorded result.
+
+## Restore the renewal launchers
+
+These Windows shortcuts renew existing accounts. A fresh machine needs the build and
+database setup above plus the [Google client setup](google-cloud-setup.md). Keep JSON
+credentials outside the repository. If an existing PostgreSQL volume is retained, restore
+its matching database password before startup.
+
+**Live interview setup.** Use the default Docker Desktop installation and JDK 21.
+The launcher reads the enabled `educational-video-curator` entry in Codex config.toml
+and follows its absolute `-File` path to the installed `scripts/start-mcp.ps1` with
+`-Mode live`. Restore the entry's `CURATOR_PROFILE` and `GOOGLE_CLIENT_FILE` settings
+and update paths if the installation moved. The installation needs its built JAR,
+local database settings and the admin and database scripts. Sign in with the live
+YouTube account. The launcher checks a single public video after login. Leave Docker
+running and restart Codex yourself. No playlist is created.
+
+**Weekly GitHub check.** Install GitHub CLI on PATH, sign in as the repository owner,
+and follow the [main-only environment setup](ci-local.md#scheduled-live-probe).
+Choose the original desktop client JSON that matches the scheduled GitHub client ID
+in the file picker, or set `CURATOR_SCHEDULED_CLIENT_FILE` to its absolute path.
+Use the same channel as the scheduled check. The helper cannot compare the selected
+client or channel with encrypted GitHub values. Choosing the wrong one can break the
+next run. The helper checks read-only consent, updates only the refresh secret via
+standard input and verifies the timestamp. It does not dispatch a workflow.
+The next scheduled execution tests the grant. Google Testing grants may need renewal
+after seven days. See [Google's expiration rules](https://developers.google.com/identity/protocols/oauth2#expiration).
+
+To check prerequisites without requesting Google consent, changing secrets or calling
+YouTube, run these from the project root in PowerShell. The weekly check reads GitHub
+settings. These checks alone do not establish that an existing token is valid.
+
+```powershell
+& '.\scripts\Reauthorize YouTube MCP.cmd' --check-only
+& '.\scripts\Renew Weekly GitHub YouTube Check.cmd' --check-only
+```
