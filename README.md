@@ -83,6 +83,21 @@ Ordinary PR checks use synthetic fixtures. A separate main-only workflow checks 
 dedicated authorization. Run `python scripts/release_gate.py --final` after local packaging
 to see what still requires evidence.
 
+## Restore the Windows sign-in shortcuts
+
+After cloning the repository, install Python 3.11+ on PATH. Open the [scripts folder](scripts/)
+and use **Send to > Desktop (create shortcut)** on either launcher. Keep the original files
+together with the Python helpers. The shortcuts use the current installation and require
+your own local settings.
+
+- **Reauthorize YouTube MCP.cmd** starts Docker and PostgreSQL, opens Google consent and
+  verifies a public video through the live server. Restart Codex after success.
+- **Renew Weekly GitHub YouTube Check.cmd** is for the repository owner. It renews only
+  the read-only GitHub grant. It is optional for live demonstrations.
+
+See [recovery and safe setup checks](docs/setup-windows.md#restore-the-renewal-launchers).
+OAuth files, database passwords and saved grants are private and must be restored separately.
+
 ## Before live use
 
 Read the [privacy notice](docs/privacy.md), [Google setup](docs/google-cloud-setup.md) and
