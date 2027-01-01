@@ -10,7 +10,7 @@ import java.util.*;
 import java.util.function.Supplier;
 import org.example.videocurator.application.CuratorService;
 import org.example.videocurator.domain.*;
-import org.springaicommunity.mcp.annotation.*;
+import org.springframework.ai.mcp.annotation.*;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -24,37 +24,40 @@ public class CuratorTools {
   }
 
   private CallToolResult call(Supplier<Object> fn) {
-    Map<String, Object> envelope = new LinkedHashMap<>();
+    ObjectNode envelope = json.createObjectNode();
     envelope.put("schemaVersion", 1);
     envelope.put("requestId", UUID.randomUUID().toString());
     envelope.put("asOf", Instant.now().toString());
     envelope.put("fixture", service.fixture());
-    boolean error = false;
     try {
       envelope.put("status", "ok");
-      envelope.put("data", fn.get());
+      envelope.set("data", json.valueToTree(fn.get()));
+      return render(envelope, false);
     } catch (CuratorException e) {
-      error = true;
-      envelope.put("status", "error");
-      envelope.put("code", e.code());
-      envelope.put("message", e.getMessage());
-      envelope.put("retryable", false);
+      return failure(envelope, e.code(), e.getMessage());
     } catch (Exception e) {
-      error = true;
-      envelope.put("status", "error");
-      envelope.put("code", "INTERNAL_ERROR");
-      envelope.put(
-          "message",
+      // A write may already have happened. Do not repeat the operation to rebuild its result.
+      return failure(
+          envelope,
+          "INTERNAL_ERROR",
           "Operation could not complete safely. Inspect local configuration and durable write state; no automatic retry.");
     }
-    try {
-      // Render both MCP representations from the same JSON tree, including optional null fields.
-      ObjectNode payload = json.valueToTree(envelope);
-      return new CallToolResult(
-          List.of(new TextContent(json.writeValueAsString(payload))), error, payload, Map.of());
-    } catch (Exception e) {
-      return new CallToolResult("Result serialization failed safely.", true);
-    }
+  }
+
+  private CallToolResult failure(ObjectNode envelope, String code, String message) {
+    envelope.remove("data");
+    envelope.put("status", "error");
+    envelope.put("code", code);
+    envelope.put("message", message);
+    envelope.put("retryable", false);
+    return render(envelope, true);
+  }
+
+  private CallToolResult render(ObjectNode payload, boolean error) {
+    // The SDK uses Jackson 3. Pass plain values across the Jackson 2 application boundary.
+    var structured = json.convertValue(payload, Map.class);
+    return new CallToolResult(
+        List.of(new TextContent(payload.toString())), error, structured, Map.of());
   }
 
   @McpTool(

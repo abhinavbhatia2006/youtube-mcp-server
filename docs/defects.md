@@ -11,8 +11,21 @@
 
 D-004 was subsequently verified by the passing packaged MCP test and standalone smoke probe.
 
-All issue/PR references are DEFERRED by the user's local-only instruction. These are actual observed
-failures; no fabricated ticket numbers. Full reports are in target; sanitized summaries go in docs/test-results.md.
+[Retrospective tracking](https://github.com/htserhsluk/youtube-mcp-server/issues/28) for D-001–006 and the regressions below.
+The original failures predate the current repository. Regression coverage arrived in
+[domain](https://github.com/htserhsluk/youtube-mcp-server/pull/7), [service](https://github.com/htserhsluk/youtube-mcp-server/pull/13), [protocol](https://github.com/htserhsluk/youtube-mcp-server/pull/16)
+and [documentation checks](https://github.com/htserhsluk/youtube-mcp-server/pull/20). See [test results](test-results.md).
+
+| New finding | Reproduction and regression | Evidence |
+|---|---|---|
+| D-007 | Shortened UUID reached account lookup. ServiceTest.malformedDraftIdsFailBeforeAccountLookup now rejects it before accessing the provider. | [#25](https://github.com/htserhsluk/youtube-mcp-server/issues/25), [#27](https://github.com/htserhsluk/youtube-mcp-server/pull/27) |
+| D-008 | The injection test never selected a hostile title. DatabaseIT.unapprovedAndInjectedMetadataNeverWrites asserts selection, no grant, no journal and no writes. | [#25](https://github.com/htserhsluk/youtube-mcp-server/issues/25), [#27](https://github.com/htserhsluk/youtube-mcp-server/pull/27) |
+| D-009 | Process failures lacked direct coverage. test_mcp_process.py exercises early exit, missing tool, silent child, redaction and unavailable database. | [#25](https://github.com/htserhsluk/youtube-mcp-server/issues/25), [#27](https://github.com/htserhsluk/youtube-mcp-server/pull/27) |
+
+D-010. The supplemental scanner treated the scheduled environment variable name as
+a literal credential. The exact known reference in the probe is now distinguished from
+a value. SourceScanTest checks near matches and a second literal in the same file.
+See [regression tracking](https://github.com/htserhsluk/youtube-mcp-server/issues/28).
 
 ## Completion-audit regressions — 2026-11-02
 
@@ -25,3 +38,25 @@ failures; no fabricated ticket numbers. Full reports are in target; sanitized su
 - Terminal drafts had no retention limit: DatabaseIT.retentionRemovesOldTerminalDraftsAndDiagnosticsSurviveRoundtrip.
 - Initial OAuth test encryption seam returned the same byte array that was then wiped; fixed the synthetic protection adapter to return a copy. This was a test defect, not a DPAPI bypass.
 - Docker startup failed on a stale Windows runtime socket; preserved/recreated its run directory, with no volume deletion. Test infrastructure failures are not skipped tests.
+
+## MCP error response regression
+
+An unexpected service exception omitted the retry flag. A result that could not
+be serialized returned plain text instead of the documented JSON error. A missing
+boolean had also passed an assertion through a default value. CuratorTools now
+uses the same JSON tree for text and structured results, drops failed payloads
+and returns INTERNAL_ERROR with an explicit false retry flag. The
+[regressions](../src/test/java/org/example/videocurator/mcp/CuratorToolsTest.java)
+reproduced both defects before the fix and check that the failed serialization
+does not issue a second commit. See [issue 28](https://github.com/htserhsluk/youtube-mcp-server/issues/28).
+
+## Credential save and disconnect
+
+A failed atomic replacement could leave a temporary credential. Logout also
+printed the revocation result only after database cleanup and could return
+success without a known account. [The fix](https://github.com/htserhsluk/youtube-mcp-server/commit/6b99f7b)
+cleans up the individual temporary file and reports the vault result before
+deletion. OAuthLifecycleTest.failedCredentialReplacementRemovesOnlyItsOwnTemporaryFile,
+AdminCliTest.databaseFailureCannotHideRevocationOrClaimSuccessfulCleanup and
+AdminCliTest.unknownAccountCannotBeReportedAsCleanAndFailedRevokeStillDeletesLocalData
+reproduced the three problems before the fix. See [issue 3](https://github.com/htserhsluk/youtube-mcp-server/issues/3).

@@ -6,7 +6,7 @@ integration tests, checks formatting, validates documentation, traceability and 
 with checksum-pinned Gitleaks, and starts the packaged stdio server against a disposable fixture
 PostgreSQL service. It uploads numeric test counts, the fixture smoke result and the redacted source scan. Raw test XML, process properties and environment details stay on the runner.
 The owner of the [designated integration repository](https://github.com/htserhsluk/youtube-mcp-server) can configure its actual check context after the first hosted execution and
-must retain required human PR review. See the CI Fixture Isolation note in the vault.
+retains the separate academic review obligation. See [solo maintenance](team.md). See the CI Fixture Isolation note in the vault.
 
 On Windows, run [local setup and checks](setup-windows.md). On Linux, CI sets up Docker and its own
 PostgreSQL service. Neither job nor local fixture tests need Google consent. The source scan covers
@@ -17,7 +17,7 @@ the checkout. Repository-history and dependency-advisory review are separate rel
 [Dedicated YouTube live read](../.github/workflows/scheduled-live.yml) is scheduled for Wednesday
 04:41 UTC. It skips until the repository variable `CURATOR_ENABLE_SCHEDULED_LIVE` is `true`.
 The `youtube-scheduled-read` environment was configured on 4 December 2026 to allow only the
-`main` branch. The opt-in variable and credentials were absent when checked.
+`main` branch. The owner enabled the opt-in variable and installed the dedicated read-only credentials on 9 December. The same job supports manual dispatch from main for verification. Only a successful schedule event counts as scheduled evidence.
 Provision a separate Google Cloud project/client and a
 dedicated test account with a YouTube channel. The account owner must authorize an offline refresh
 grant with exactly `https://www.googleapis.com/auth/youtube.readonly`. Use a fresh grant for the
@@ -37,3 +37,58 @@ packaged MCP, and live FR walkthroughs remain separate acceptance checks.
 Run the offline guard tests with `python -m unittest discover -s tests/ci`. They verify skip/invalid
 configuration, read-only scope, request shape, channel matching and the one-attempt cap with synthetic
 responses. True schedule execution and human/GitHub acceptance require hosted evidence.
+
+## Hosted Windows scope
+
+Every PR also runs a clean Java 21 package build, unit tests and the PowerShell fixture
+launcher on Windows Server 2025. A temporary native PostgreSQL cluster listens only on
+loopback for that job. The runner supplies [PostgreSQL tools](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md#postgresql).
+The test checks initialization, discovery, resource enumeration, a read-only quota call
+and termination. The Linux job runs Docker integration tests separately. Neither job
+can certify a second interactive Windows desktop, a human review or live consent.
+
+## Cross-machine handoff
+
+The Linux job runs the same quality coordinator as the local build, using the Maven
+wrapper through Bash and the checksum-verified Gitleaks binary. It archives the tested
+tree only after every phase succeeds. The ZIP is a seven-day Actions artifact. Its
+SHA-256 travels separately as a job output. The Windows runner requires that digest
+before extraction and validates the internal manifest, the candidate fingerprint
+and the JAR resources before invoking the extracted PowerShell launcher. A mismatch
+fails the job. The Windows job also builds and exercises its own checkout. No live
+Google configuration is used. The two job logs identify the producer and consumer.
+A local archive check alone cannot establish that two machines participated.
+
+## Checking an automatic run for TQ-5
+
+Use the [scheduled workflow history](https://github.com/htserhsluk/youtube-mcp-server/actions/workflows/scheduled-live.yml)
+to find the numeric run ID. With a full checkout, recent main history and
+GitHub CLI read access, run the following from the repository root.
+
+    git fetch origin main
+    python scripts/verify_scheduled_read.py RUN_ID
+
+The [verifier](../scripts/verify_scheduled_read.py) reads GitHub metadata and
+step output. It never starts a workflow or contacts YouTube. It requires an
+automatic schedule event on main, successful first attempt, one successful
+dedicated job and exactly one passing probe record with a one-unit budget,
+one general attempt and no search allowance. The absence of writes follows
+from the pinned read-only script. The verifier compares both the tested and
+current committed workflow and probe with the reviewed Git blobs. A code
+change requires inspecting the new files before updating either identifier.
+
+If GitHub CLI returns a combined job log with `UNKNOWN STEP` labels,
+the verifier still requires the named successful step in GitHub metadata.
+It matches the runner group for exactly `python3 scripts/scheduled_live_read.py`
+and requires the first output after that group to be the sole passing JSON
+record. Missing, repeated or interrupted groups fail verification.
+
+Record the returned summary and run link for [issue 6](https://github.com/htserhsluk/youtube-mcp-server/issues/6)
+while logs are available. Keep raw logs private. The command does not edit
+the acceptance manifest. A manual dispatch, skipped job, rerun or unavailable
+log is insufficient. A failing check leaves the gate pending.
+
+During verification the [manual preflight](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51088666573)
+had parseable one-read output but was rejected for its trigger. The
+[skipped scheduled event](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/49835221568)
+was rejected for its result. The [automatic run](https://github.com/htserhsluk/youtube-mcp-server/actions/runs/51324923074) passed the same checks on 30 December 2026.

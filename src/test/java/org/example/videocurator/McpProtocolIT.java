@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.modelcontextprotocol.client.*;
 import io.modelcontextprotocol.client.transport.*;
-import io.modelcontextprotocol.json.jackson.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.spec.McpSchema.*;
 import java.nio.file.*;
 import java.time.*;
@@ -27,6 +27,7 @@ class McpProtocolIT {
 
   final ObjectMapper json = new ObjectMapper().registerModule(new JavaTimeModule());
   McpSyncClient client;
+  String walkthrough;
   final List<Object> evidence = new ArrayList<>();
   @TempDir Path local;
 
@@ -51,7 +52,10 @@ class McpProtocolIT {
             .args(args)
             .env(env)
             .build();
-    var transport = new StdioClientTransport(params, new JacksonMcpJsonMapper(json));
+    var transport =
+        new StdioClientTransport(
+            params,
+            new JacksonMcpJsonMapper(tools.jackson.databind.json.JsonMapper.builder().build()));
     transport.setStdErrorHandler(
         line -> {
           System.err.println(line.replace(postgres.getPassword(), "<redacted>"));
@@ -66,6 +70,10 @@ class McpProtocolIT {
     Files.createDirectories(Path.of("target/evidence"));
     json.writerWithDefaultPrettyPrinter()
         .writeValue(Path.of("target/evidence/mcp-protocol.json").toFile(), evidence);
+    if (walkthrough != null) {
+      Files.writeString(Path.of("target/evidence/demo.md"), walkthrough);
+      System.out.println(walkthrough);
+    }
   }
 
   private JsonNode call(String tool, Map<String, Object> args, boolean error) throws Exception {
@@ -74,6 +82,13 @@ class McpProtocolIT {
     var content = (TextContent) response.content().getFirst();
     JsonNode envelope = json.readTree(content.text());
     assertEquals(envelope, json.valueToTree(response.structuredContent()));
+    assertTrue(envelope.path("fixture").asBoolean());
+    if (error) {
+      assertEquals("error", envelope.path("status").asText());
+      assertEquals(json.valueToTree(false), envelope.get("retryable"));
+      assertFalse(envelope.has("data"));
+      assertFalse(envelope.path("message").asText().isBlank());
+    }
     evidence.add(Map.of("tool", tool, "arguments", args, "response", envelope));
     return envelope;
   }
@@ -238,6 +253,9 @@ class McpProtocolIT {
         new DriverManagerDataSource(
             postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
     var db = new JdbcTemplate(ds);
+    String journalSql = "SELECT count(*) FROM write_journal";
+    long deniedRows = db.queryForObject(journalSql, Long.class);
+    assertEquals(0L, deniedRows);
     var store =
         new DraftStore(
             db,
@@ -258,15 +276,21 @@ class McpProtocolIT {
       assertEquals(position, item.path("position").asInt());
       assertEquals("CONFIRMED", item.path("status").asText());
     }
-    assertEquals(
-        result.path("playlistId"),
-        call("commit_playlist", Map.of("draftId", id), false).path("data").path("playlistId"));
-    call(
-        "plan_playlist_from_text",
-        Map.of(
-            "requestText",
-            "Make a 2-hour English playlist on Fourier transforms, maximum 20 minutes per video"),
-        false);
+    long beforeReplay = db.queryForObject(journalSql, Long.class);
+    assertEquals(1 + persisted.path("videos").size(), beforeReplay);
+    var replay = call("commit_playlist", Map.of("draftId", id), false).path("data");
+    long afterReplay = db.queryForObject(journalSql, Long.class);
+    FixtureDemo.verifyReplay(result, replay, beforeReplay, afterReplay);
+    var textDraft =
+        call(
+            "plan_playlist_from_text",
+            Map.of(
+                "requestText",
+                "Make a 2-hour English playlist on Fourier transforms, maximum 20 minutes per video"),
+            false);
+    assertEquals("private", textDraft.at("/data/proposal/privacy").asText());
+    assertEquals(7200, textDraft.at("/data/proposal/constraints/targetSeconds").asInt());
+    assertEquals(1200, textDraft.at("/data/proposal/constraints/maxVideoSeconds").asInt());
     assertEquals(
         "NEEDS_CLARIFICATION",
         call("plan_playlist_from_text", Map.of("requestText", "Make a playlist"), true)
@@ -287,5 +311,70 @@ class McpProtocolIT {
         call("find_similar_channels", Map.of("channelInput", "@UnknownFixture", "limit", 3), true)
             .path("code")
             .asText());
+
+    // No live quota is involved. Saturate the fixture search ledger only.
+    var journalCount = db.queryForObject(journalSql, Long.class);
+    var draftCount = db.queryForObject("SELECT count(*) FROM drafts", Long.class);
+    var day = LocalDate.now(ZoneId.of("America/Los_Angeles"));
+    // Cover a Pacific midnight rollover between seeding the database and calling the server.
+    for (var date : List.of(day, day.plusDays(1))) {
+      db.update(
+          "INSERT INTO quota_buckets(quota_date,bucket,configured_limit,consumed) VALUES (?, 'SEARCH_CALLS', 1, 1) ON CONFLICT (quota_date,bucket) DO UPDATE SET consumed=quota_buckets.configured_limit",
+          date);
+    }
+    assertEquals(
+        "QUOTA_BUDGET_EXCEEDED",
+        call(
+                "plan_playlist_from_text",
+                Map.of(
+                    "requestText",
+                    "Make a 2-hour English playlist on Fourier transforms, maximum 20 minutes per video"),
+                true)
+            .path("code")
+            .asText());
+    assertEquals(journalCount, db.queryForObject(journalSql, Long.class));
+    assertEquals(draftCount, db.queryForObject("SELECT count(*) FROM drafts", Long.class));
+
+    var top = videos.get(0);
+    assertTrue(top.path("score").asDouble() > 0);
+    var demo = new Formatter(Locale.ROOT);
+    demo.format("## Fourier transforms | Synthetic MCP demo%n%n");
+    demo.format(
+        "Discovered %d tools, %d resources and %d prompt via stdio.%n%n",
+        tools.size(), resources.size(), prompts.size());
+    demo.format(
+        "- Top of %d similar videos: %s (TF-IDF composite score %.3f)%n",
+        videos.size(), top.at("/video/title").asText(), top.path("score").asDouble());
+    demo.format(
+        "- %d related channels, %d recommendations, median sampled runtime %s%n",
+        channels.size(),
+        recommendations.size(),
+        FixtureDemo.duration(analysis.path("medianSeconds").asInt()));
+    demo.format(
+        "- Private draft: %s of %s (%s short)%n%n",
+        FixtureDemo.duration(persisted.path("totalSeconds").asInt()),
+        FixtureDemo.duration(persisted.at("/constraints/targetSeconds").asInt()),
+        FixtureDemo.duration(persisted.path("shortfallSeconds").asInt()));
+    int index = 1;
+    for (var video : persisted.path("videos")) {
+      assertFalse(video.path("title").asText().isBlank());
+      assertTrue(video.path("seconds").asInt() > 0);
+      demo.format(
+          "%d. %s (%s)%n",
+          index++,
+          video.path("title").asText(),
+          FixtureDemo.duration(video.path("seconds").asInt()));
+    }
+    demo.format("%n- Before approval: APPROVAL_REQUIRED, %d journal entries%n", deniedRows);
+    demo.format(
+        "- Simulated approval: %d fixture items in draft order%n",
+        result.path("confirmedItemCount").asInt());
+    demo.format(
+        "- Replay: identical result, PostgreSQL journal unchanged (%d -> %d rows)%n",
+        beforeReplay, afterReplay);
+    demo.format(
+        "- Exhausted search budget: no extra draft or write%n%nNo YouTube playlist was created.%n");
+    Files.createDirectories(Path.of("target/evidence"));
+    walkthrough = demo.toString();
   }
 }
